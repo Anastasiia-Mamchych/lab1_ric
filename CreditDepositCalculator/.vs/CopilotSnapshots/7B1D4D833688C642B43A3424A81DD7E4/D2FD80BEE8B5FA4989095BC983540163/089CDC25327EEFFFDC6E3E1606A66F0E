@@ -1,0 +1,461 @@
+﻿<Window x:Class="CreditDepositCalculator.MainWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        Title="Калькулятор кредиту та депозиту"
+        Height="780" Width="900"
+        MinHeight="700" MinWidth="820"
+        Background="{StaticResource BackgroundBrush}"
+        WindowStartupLocation="CenterScreen"
+        FontFamily="Segoe UI">
+
+    <Grid>
+        <Grid.RowDefinitions>
+            <RowDefinition Height="Auto"/>
+            <RowDefinition Height="Auto"/>
+            <RowDefinition Height="*"/>
+        </Grid.RowDefinitions>
+
+        <!-- Шапка -->
+        <Border Grid.Row="0" Background="{StaticResource SurfaceBrush}"
+                BorderBrush="{StaticResource BorderBrush}" BorderThickness="0,0,0,1">
+            <Grid Margin="32,18">
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="*"/>
+                    <ColumnDefinition Width="Auto"/>
+                </Grid.ColumnDefinitions>
+                <StackPanel Grid.Column="0">
+                    <TextBlock Text="Калькулятор кредиту та депозиту"
+                               FontSize="20" FontWeight="Bold"
+                               Foreground="{StaticResource TextPrimaryBrush}"/>
+                    <TextBlock Text="Розрахунок фінансових інструментів"
+                               FontSize="13" Margin="0,3,0,0"
+                               Foreground="{StaticResource TextMutedBrush}"/>
+                </StackPanel>
+            </Grid>
+        </Border>
+
+        <!-- Вкладки -->
+        <Border Grid.Row="1" Background="{StaticResource SurfaceBrush}"
+                BorderBrush="{StaticResource BorderBrush}" BorderThickness="0,0,0,1">
+            <StackPanel Orientation="Horizontal" Margin="24,0">
+                <RadioButton x:Name="rbCredit" Content="🏦  Кредит"
+                             Style="{StaticResource TabRadioButton}"
+                             IsChecked="True"
+                             Checked="TabChanged"/>
+                <RadioButton x:Name="rbDeposit" Content="💰  Депозит"
+                             Style="{StaticResource TabRadioButton}"
+                             Checked="TabChanged"/>
+            </StackPanel>
+        </Border>
+
+        <!-- Основний вміст -->
+        <ScrollViewer Grid.Row="2" VerticalScrollBarVisibility="Auto">
+            <Grid Margin="32,24,32,32">
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="360"/>
+                    <ColumnDefinition Width="24"/>
+                    <ColumnDefinition Width="*"/>
+                </Grid.ColumnDefinitions>
+
+                <!-- ===== ЛІВА ПАНЕЛЬ: ФОРМА ВВЕДЕННЯ ===== -->
+                <StackPanel Grid.Column="0">
+
+                    <!-- Форма кредиту -->
+                    <StackPanel x:Name="pnlCreditForm">
+                        <Border Background="{StaticResource SurfaceBrush}"
+                                BorderBrush="{StaticResource BorderBrush}"
+                                BorderThickness="1" CornerRadius="12" Padding="24">
+                            <StackPanel>
+                                <TextBlock Text="Параметри кредиту" FontSize="15" FontWeight="SemiBold"
+                                           Foreground="{StaticResource TextPrimaryBrush}" Margin="0,0,0,20"/>
+
+                                <!-- Сума кредиту -->
+                                <TextBlock Text="Сума кредиту (грн)" Style="{StaticResource FieldLabel}"/>
+                                <TextBox x:Name="txtCreditAmount" Style="{StaticResource ModernTextBox}"
+                                         Text="100000" Margin="0,0,0,14"/>
+
+                                <!-- Відсоткова ставка -->
+                                <TextBlock Text="Відсоткова ставка (% річних)" Style="{StaticResource FieldLabel}"/>
+                                <TextBox x:Name="txtCreditRate" Style="{StaticResource ModernTextBox}"
+                                         Text="20" Margin="0,0,0,14"/>
+
+                                <!-- Термін -->
+                                <TextBlock Text="Термін кредиту (місяців)" Style="{StaticResource FieldLabel}"/>
+                                <TextBox x:Name="txtCreditTerm" Style="{StaticResource ModernTextBox}"
+                                         Text="24" Margin="0,0,0,14"/>
+
+                                <!-- Тип платежу -->
+                                <TextBlock Text="Тип платежу" Style="{StaticResource FieldLabel}"/>
+                                <ComboBox x:Name="cbCreditType" Style="{StaticResource ModernComboBox}"
+                                          Margin="0,0,0,20">
+                                    <ComboBoxItem Content="Ануїтетний (рівні платежі)" IsSelected="True"/>
+                                    <ComboBoxItem Content="Диференційований (спадні платежі)"/>
+                                </ComboBox>
+
+                                <Button Content="Розрахувати кредит"
+                                        Style="{StaticResource PrimaryButton}"
+                                        Click="CalculateCredit_Click"/>
+                            </StackPanel>
+                        </Border>
+
+                        <!-- Підказка -->
+                        <Border Background="#EFF6FF" BorderBrush="#BFDBFE"
+                                BorderThickness="1" CornerRadius="8" Padding="14,10" Margin="0,12,0,0">
+                            <TextBlock TextWrapping="Wrap" FontSize="12" Foreground="#1E40AF">
+                                <Run FontWeight="SemiBold">Ануїтетний</Run>
+                                <Run> — щомісяця однакова сума. </Run>
+                                <Run FontWeight="SemiBold">Диференційований</Run>
+                                <Run> — сума зменшується щомісяця, менша переплата.</Run>
+                            </TextBlock>
+                        </Border>
+                    </StackPanel>
+
+                    <!-- Форма депозиту (прихована) -->
+                    <StackPanel x:Name="pnlDepositForm" Visibility="Collapsed">
+                        <Border Background="{StaticResource SurfaceBrush}"
+                                BorderBrush="{StaticResource BorderBrush}"
+                                BorderThickness="1" CornerRadius="12" Padding="24">
+                            <StackPanel>
+                                <TextBlock Text="Параметри депозиту" FontSize="15" FontWeight="SemiBold"
+                                           Foreground="{StaticResource TextPrimaryBrush}" Margin="0,0,0,20"/>
+
+                                <!-- Сума депозиту -->
+                                <TextBlock Text="Сума депозиту (грн)" Style="{StaticResource FieldLabel}"/>
+                                <TextBox x:Name="txtDepositAmount" Style="{StaticResource ModernTextBox}"
+                                         Text="50000" Margin="0,0,0,14"/>
+
+                                <!-- Відсоткова ставка -->
+                                <TextBlock Text="Відсоткова ставка (% річних)" Style="{StaticResource FieldLabel}"/>
+                                <TextBox x:Name="txtDepositRate" Style="{StaticResource ModernTextBox}"
+                                         Text="12" Margin="0,0,0,14"/>
+
+                                <!-- Термін -->
+                                <TextBlock Text="Термін депозиту (місяців)" Style="{StaticResource FieldLabel}"/>
+                                <TextBox x:Name="txtDepositTerm" Style="{StaticResource ModernTextBox}"
+                                         Text="12" Margin="0,0,0,14"/>
+
+                                <!-- Нарахування відсотків -->
+                                <TextBlock Text="Нарахування відсотків" Style="{StaticResource FieldLabel}"/>
+                                <ComboBox x:Name="cbDepositCompound" Style="{StaticResource ModernComboBox}"
+                                          Margin="0,0,0,14">
+                                    <ComboBoxItem Content="Щомісяця" IsSelected="True"/>
+                                    <ComboBoxItem Content="Щоквартально"/>
+                                    <ComboBoxItem Content="Щорічно"/>
+                                    <ComboBoxItem Content="В кінці терміну"/>
+                                </ComboBox>
+
+                                <!-- Капіталізація -->
+                                <TextBlock Text="Капіталізація відсотків" Style="{StaticResource FieldLabel}"/>
+                                <ComboBox x:Name="cbCapitalization" Style="{StaticResource ModernComboBox}"
+                                          Margin="0,0,0,20">
+                                    <ComboBoxItem Content="Так (з капіталізацією)" IsSelected="True"/>
+                                    <ComboBoxItem Content="Ні (без капіталізації)"/>
+                                </ComboBox>
+
+                                <Button Content="Розрахувати депозит"
+                                        Style="{StaticResource PrimaryButton}"
+                                        Click="CalculateDeposit_Click"/>
+                            </StackPanel>
+                        </Border>
+
+                        <Border Background="#F0FDF4" BorderBrush="#BBF7D0"
+                                BorderThickness="1" CornerRadius="8" Padding="14,10" Margin="0,12,0,0">
+                            <TextBlock TextWrapping="Wrap" FontSize="12" Foreground="#166534">
+                                <Run FontWeight="SemiBold">Капіталізація</Run>
+                                <Run> — нараховані відсотки додаються до основної суми і самі приносять дохід.</Run>
+                            </TextBlock>
+                        </Border>
+                    </StackPanel>
+                </StackPanel>
+
+                <!-- ===== ПРАВА ПАНЕЛЬ: РЕЗУЛЬТАТИ ===== -->
+                <StackPanel Grid.Column="2">
+
+                    <!-- Заглушка якщо немає результатів -->
+                    <Border x:Name="pnlEmpty" Background="{StaticResource SurfaceBrush}"
+                            BorderBrush="{StaticResource BorderBrush}"
+                            BorderThickness="1" CornerRadius="12" Padding="40">
+                        <StackPanel HorizontalAlignment="Center">
+                            <TextBlock Text="📊" FontSize="48" HorizontalAlignment="Center" Margin="0,0,0,16"/>
+                            <TextBlock Text="Введіть дані та натисніть кнопку розрахунку"
+                                       FontSize="15" Foreground="{StaticResource TextMutedBrush}"
+                                       HorizontalAlignment="Center" TextWrapping="Wrap" TextAlignment="Center"/>
+                        </StackPanel>
+                    </Border>
+
+                    <!-- Результати кредиту -->
+                    <StackPanel x:Name="pnlCreditResults" Visibility="Collapsed">
+
+                        <!-- Метрики -->
+                        <Grid Margin="0,0,0,16">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="*"/>
+                                <ColumnDefinition Width="8"/>
+                                <ColumnDefinition Width="*"/>
+                                <ColumnDefinition Width="8"/>
+                                <ColumnDefinition Width="*"/>
+                            </Grid.ColumnDefinitions>
+
+                            <Border Grid.Column="0" Style="{StaticResource MetricCard}">
+                                <StackPanel>
+                                    <TextBlock Text="Сума кредиту" FontSize="11"
+                                               Foreground="{StaticResource TextMutedBrush}" Margin="0,0,0,4"/>
+                                    <TextBlock x:Name="txtResCreditAmount" FontSize="16" FontWeight="SemiBold"
+                                               Foreground="{StaticResource TextPrimaryBrush}"/>
+                                </StackPanel>
+                            </Border>
+                            <Border Grid.Column="2" Style="{StaticResource MetricCard}">
+                                <StackPanel>
+                                    <TextBlock Text="Переплата" FontSize="11"
+                                               Foreground="{StaticResource TextMutedBrush}" Margin="0,0,0,4"/>
+                                    <TextBlock x:Name="txtResOverpay" FontSize="16" FontWeight="SemiBold"
+                                               Foreground="{StaticResource DangerBrush}"/>
+                                </StackPanel>
+                            </Border>
+                            <Border Grid.Column="4" Style="{StaticResource MetricCard}">
+                                <StackPanel>
+                                    <TextBlock Text="Всього виплат" FontSize="11"
+                                               Foreground="{StaticResource TextMutedBrush}" Margin="0,0,0,4"/>
+                                    <TextBlock x:Name="txtResTotalPay" FontSize="16" FontWeight="SemiBold"
+                                               Foreground="{StaticResource TextPrimaryBrush}"/>
+                                </StackPanel>
+                            </Border>
+                        </Grid>
+
+                        <Grid Margin="0,0,0,16">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="*"/>
+                                <ColumnDefinition Width="8"/>
+                                <ColumnDefinition Width="*"/>
+                            </Grid.ColumnDefinitions>
+                            <Border Grid.Column="0" Style="{StaticResource MetricCard}">
+                                <StackPanel>
+                                    <TextBlock Text="Перший платіж" FontSize="11"
+                                               Foreground="{StaticResource TextMutedBrush}" Margin="0,0,0,4"/>
+                                    <TextBlock x:Name="txtResFirstPayment" FontSize="16" FontWeight="SemiBold"
+                                               Foreground="{StaticResource TextPrimaryBrush}"/>
+                                </StackPanel>
+                            </Border>
+                            <Border Grid.Column="2" Style="{StaticResource MetricCard}">
+                                <StackPanel>
+                                    <TextBlock Text="Останній платіж" FontSize="11"
+                                               Foreground="{StaticResource TextMutedBrush}" Margin="0,0,0,4"/>
+                                    <TextBlock x:Name="txtResLastPayment" FontSize="16" FontWeight="SemiBold"
+                                               Foreground="{StaticResource TextPrimaryBrush}"/>
+                                </StackPanel>
+                            </Border>
+                        </Grid>
+
+                        <!-- Графік платежів -->
+                        <Border Background="{StaticResource SurfaceBrush}"
+                                BorderBrush="{StaticResource BorderBrush}"
+                                BorderThickness="1" CornerRadius="12" Padding="20">
+                            <StackPanel>
+                                <Grid Margin="0,0,0,12">
+                                    <TextBlock Text="Графік платежів" FontSize="14" FontWeight="SemiBold"
+                                               Foreground="{StaticResource TextPrimaryBrush}"
+                                               VerticalAlignment="Center"/>
+                                    <Button HorizontalAlignment="Right"
+                                            Content="💾  Зберегти у файл"
+                                            Style="{StaticResource SecondaryButton}"
+                                            Padding="14,0"
+                                            Click="SaveCredit_Click"/>
+                                </Grid>
+
+                                <!-- Заголовок таблиці -->
+                                <Border Background="{StaticResource BackgroundBrush}"
+                                        CornerRadius="6" Padding="12,8" Margin="0,0,0,4">
+                                    <Grid>
+                                        <Grid.ColumnDefinitions>
+                                            <ColumnDefinition Width="36"/>
+                                            <ColumnDefinition Width="*"/>
+                                            <ColumnDefinition Width="*"/>
+                                            <ColumnDefinition Width="*"/>
+                                            <ColumnDefinition Width="*"/>
+                                        </Grid.ColumnDefinitions>
+                                        <TextBlock Grid.Column="0" Text="#" FontSize="11" FontWeight="SemiBold"
+                                                   Foreground="{StaticResource TextMutedBrush}"/>
+                                        <TextBlock Grid.Column="1" Text="Платіж" FontSize="11" FontWeight="SemiBold"
+                                                   Foreground="{StaticResource TextMutedBrush}"/>
+                                        <TextBlock Grid.Column="2" Text="Осн. борг" FontSize="11" FontWeight="SemiBold"
+                                                   Foreground="{StaticResource TextMutedBrush}"/>
+                                        <TextBlock Grid.Column="3" Text="Відсотки" FontSize="11" FontWeight="SemiBold"
+                                                   Foreground="{StaticResource TextMutedBrush}"/>
+                                        <TextBlock Grid.Column="4" Text="Залишок" FontSize="11" FontWeight="SemiBold"
+                                                   Foreground="{StaticResource TextMutedBrush}"/>
+                                    </Grid>
+                                </Border>
+
+                                <ScrollViewer MaxHeight="320" VerticalScrollBarVisibility="Auto">
+                                    <ItemsControl x:Name="lvCreditSchedule">
+                                        <ItemsControl.ItemTemplate>
+                                            <DataTemplate>
+                                                <Border BorderBrush="{StaticResource BorderBrush}"
+                                                        BorderThickness="0,0,0,1" Padding="12,9">
+                                                    <Grid>
+                                                        <Grid.ColumnDefinitions>
+                                                            <ColumnDefinition Width="36"/>
+                                                            <ColumnDefinition Width="*"/>
+                                                            <ColumnDefinition Width="*"/>
+                                                            <ColumnDefinition Width="*"/>
+                                                            <ColumnDefinition Width="*"/>
+                                                        </Grid.ColumnDefinitions>
+                                                        <TextBlock Grid.Column="0" Text="{Binding Month}" FontSize="12"
+                                                                   Foreground="{StaticResource TextMutedBrush}"/>
+                                                        <TextBlock Grid.Column="1" Text="{Binding Payment}" FontSize="12"
+                                                                   Foreground="{StaticResource TextPrimaryBrush}"/>
+                                                        <TextBlock Grid.Column="2" Text="{Binding Principal}" FontSize="12"
+                                                                   Foreground="{StaticResource TextPrimaryBrush}"/>
+                                                        <TextBlock Grid.Column="3" Text="{Binding Interest}" FontSize="12"
+                                                                   Foreground="{StaticResource DangerBrush}"/>
+                                                        <TextBlock Grid.Column="4" Text="{Binding Balance}" FontSize="12"
+                                                                   Foreground="{StaticResource TextSecondaryBrush}"/>
+                                                    </Grid>
+                                                </Border>
+                                            </DataTemplate>
+                                        </ItemsControl.ItemTemplate>
+                                    </ItemsControl>
+                                </ScrollViewer>
+                            </StackPanel>
+                        </Border>
+                    </StackPanel>
+
+                    <!-- Результати депозиту -->
+                    <StackPanel x:Name="pnlDepositResults" Visibility="Collapsed">
+
+                        <!-- Метрики -->
+                        <Grid Margin="0,0,0,16">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="*"/>
+                                <ColumnDefinition Width="8"/>
+                                <ColumnDefinition Width="*"/>
+                                <ColumnDefinition Width="8"/>
+                                <ColumnDefinition Width="*"/>
+                            </Grid.ColumnDefinitions>
+                            <Border Grid.Column="0" Style="{StaticResource MetricCard}">
+                                <StackPanel>
+                                    <TextBlock Text="Вкладена сума" FontSize="11"
+                                               Foreground="{StaticResource TextMutedBrush}" Margin="0,0,0,4"/>
+                                    <TextBlock x:Name="txtResDepositAmount" FontSize="16" FontWeight="SemiBold"
+                                               Foreground="{StaticResource TextPrimaryBrush}"/>
+                                </StackPanel>
+                            </Border>
+                            <Border Grid.Column="2" Style="{StaticResource MetricCard}">
+                                <StackPanel>
+                                    <TextBlock Text="Нараховано відсотків" FontSize="11"
+                                               Foreground="{StaticResource TextMutedBrush}" Margin="0,0,0,4"/>
+                                    <TextBlock x:Name="txtResDepositInterest" FontSize="16" FontWeight="SemiBold"
+                                               Foreground="{StaticResource SuccessBrush}"/>
+                                </StackPanel>
+                            </Border>
+                            <Border Grid.Column="4" Style="{StaticResource MetricCard}">
+                                <StackPanel>
+                                    <TextBlock Text="Сума до отримання" FontSize="11"
+                                               Foreground="{StaticResource TextMutedBrush}" Margin="0,0,0,4"/>
+                                    <TextBlock x:Name="txtResDepositTotal" FontSize="16" FontWeight="SemiBold"
+                                               Foreground="{StaticResource TextPrimaryBrush}"/>
+                                </StackPanel>
+                            </Border>
+                        </Grid>
+
+                        <Grid Margin="0,0,0,16">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="*"/>
+                                <ColumnDefinition Width="8"/>
+                                <ColumnDefinition Width="*"/>
+                            </Grid.ColumnDefinitions>
+                            <Border Grid.Column="0" Style="{StaticResource MetricCard}">
+                                <StackPanel>
+                                    <TextBlock Text="Ефективна ставка" FontSize="11"
+                                               Foreground="{StaticResource TextMutedBrush}" Margin="0,0,0,4"/>
+                                    <TextBlock x:Name="txtResEffRate" FontSize="16" FontWeight="SemiBold"
+                                               Foreground="{StaticResource SuccessBrush}"/>
+                                </StackPanel>
+                            </Border>
+                            <Border Grid.Column="2" Style="{StaticResource MetricCard}">
+                                <StackPanel>
+                                    <TextBlock Text="Середньомісячний дохід" FontSize="11"
+                                               Foreground="{StaticResource TextMutedBrush}" Margin="0,0,0,4"/>
+                                    <TextBlock x:Name="txtResMonthlyIncome" FontSize="16" FontWeight="SemiBold"
+                                               Foreground="{StaticResource TextPrimaryBrush}"/>
+                                </StackPanel>
+                            </Border>
+                        </Grid>
+
+                        <!-- Графік нарахувань -->
+                        <Border Background="{StaticResource SurfaceBrush}"
+                                BorderBrush="{StaticResource BorderBrush}"
+                                BorderThickness="1" CornerRadius="12" Padding="20">
+                            <StackPanel>
+                                <Grid Margin="0,0,0,12">
+                                    <TextBlock Text="Графік нарахувань" FontSize="14" FontWeight="SemiBold"
+                                               Foreground="{StaticResource TextPrimaryBrush}"
+                                               VerticalAlignment="Center"/>
+                                    <Button HorizontalAlignment="Right"
+                                            Content="💾  Зберегти у файл"
+                                            Style="{StaticResource SecondaryButton}"
+                                            Padding="14,0"
+                                            Click="SaveDeposit_Click"/>
+                                </Grid>
+
+                                <Border Background="{StaticResource BackgroundBrush}"
+                                        CornerRadius="6" Padding="12,8" Margin="0,0,0,4">
+                                    <Grid>
+                                        <Grid.ColumnDefinitions>
+                                            <ColumnDefinition Width="36"/>
+                                            <ColumnDefinition Width="*"/>
+                                            <ColumnDefinition Width="*"/>
+                                            <ColumnDefinition Width="*"/>
+                                            <ColumnDefinition Width="*"/>
+                                        </Grid.ColumnDefinitions>
+                                        <TextBlock Grid.Column="0" Text="#" FontSize="11" FontWeight="SemiBold"
+                                                   Foreground="{StaticResource TextMutedBrush}"/>
+                                        <TextBlock Grid.Column="1" Text="Баланс (поч.)" FontSize="11" FontWeight="SemiBold"
+                                                   Foreground="{StaticResource TextMutedBrush}"/>
+                                        <TextBlock Grid.Column="2" Text="Відсотки" FontSize="11" FontWeight="SemiBold"
+                                                   Foreground="{StaticResource TextMutedBrush}"/>
+                                        <TextBlock Grid.Column="3" Text="Виплата" FontSize="11" FontWeight="SemiBold"
+                                                   Foreground="{StaticResource TextMutedBrush}"/>
+                                        <TextBlock Grid.Column="4" Text="Баланс (кін.)" FontSize="11" FontWeight="SemiBold"
+                                                   Foreground="{StaticResource TextMutedBrush}"/>
+                                    </Grid>
+                                </Border>
+
+                                <ScrollViewer MaxHeight="320" VerticalScrollBarVisibility="Auto">
+                                    <ItemsControl x:Name="lvDepositSchedule">
+                                        <ItemsControl.ItemTemplate>
+                                            <DataTemplate>
+                                                <Border BorderBrush="{StaticResource BorderBrush}"
+                                                        BorderThickness="0,0,0,1" Padding="12,9">
+                                                    <Grid>
+                                                        <Grid.ColumnDefinitions>
+                                                            <ColumnDefinition Width="36"/>
+                                                            <ColumnDefinition Width="*"/>
+                                                            <ColumnDefinition Width="*"/>
+                                                            <ColumnDefinition Width="*"/>
+                                                            <ColumnDefinition Width="*"/>
+                                                        </Grid.ColumnDefinitions>
+                                                        <TextBlock Grid.Column="0" Text="{Binding Period}" FontSize="12"
+                                                                   Foreground="{StaticResource TextMutedBrush}"/>
+                                                        <TextBlock Grid.Column="1" Text="{Binding BalanceStart}" FontSize="12"
+                                                                   Foreground="{StaticResource TextPrimaryBrush}"/>
+                                                        <TextBlock Grid.Column="2" Text="{Binding Interest}" FontSize="12"
+                                                                   Foreground="{StaticResource SuccessBrush}"/>
+                                                        <TextBlock Grid.Column="3" Text="{Binding Payout}" FontSize="12"
+                                                                   Foreground="{StaticResource TextPrimaryBrush}"/>
+                                                        <TextBlock Grid.Column="4" Text="{Binding BalanceEnd}" FontSize="12"
+                                                                   Foreground="{StaticResource TextSecondaryBrush}"/>
+                                                    </Grid>
+                                                </Border>
+                                            </DataTemplate>
+                                        </ItemsControl.ItemTemplate>
+                                    </ItemsControl>
+                                </ScrollViewer>
+                            </StackPanel>
+                        </Border>
+                    </StackPanel>
+                </StackPanel>
+            </Grid>
+        </ScrollViewer>
+    </Grid>
+</Window>

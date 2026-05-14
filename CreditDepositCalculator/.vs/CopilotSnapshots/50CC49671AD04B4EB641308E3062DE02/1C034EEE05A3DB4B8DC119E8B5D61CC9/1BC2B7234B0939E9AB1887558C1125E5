@@ -1,0 +1,13 @@
+﻿using System.Windows.Forms;
+
+namespace CreditDepositCalculator
+{
+    public partial class MainForm : Form
+    {
+        public MainForm()
+        {
+            InitializeComponent();
+            elementHost1.Child = new MainControl();
+        }
+    }
+}

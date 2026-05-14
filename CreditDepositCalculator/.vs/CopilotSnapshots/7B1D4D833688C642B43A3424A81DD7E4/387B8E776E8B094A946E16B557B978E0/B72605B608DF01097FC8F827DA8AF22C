@@ -1,0 +1,384 @@
+﻿using Microsoft.Win32;
+using System;
+using System.Collections.Generic;
+using System.IO;
+using System.Text;
+using System.Windows;
+using System.Windows.Controls;
+using SaveFileDialog = Microsoft.Win32.SaveFileDialog;
+using WpfMessageBox = System.Windows.MessageBox;
+using WpfUserControl = System.Windows.Controls.UserControl;
+
+namespace CreditDepositCalculator
+{
+    public partial class MainControl : WpfUserControl
+    {
+        private CreditResult? _lastCreditResult;
+        private DepositResult? _lastDepositResult;
+
+        public MainControl()
+        {
+            InitializeComponent();
+
+            // Set initial tab state after components are initialized to avoid
+            // Checked event firing before named elements are available.
+            rbCredit.IsChecked = true;
+        }
+
+        private void TabChanged(object sender, RoutedEventArgs e)
+        {
+            if (rbCredit == null) return;
+
+            bool isCredit = rbCredit.IsChecked == true;
+
+            pnlCreditForm.Visibility = isCredit ? Visibility.Visible : Visibility.Collapsed;
+            pnlDepositForm.Visibility = isCredit ? Visibility.Collapsed : Visibility.Visible;
+
+            pnlCreditResults.Visibility = Visibility.Collapsed;
+            pnlDepositResults.Visibility = Visibility.Collapsed;
+            pnlEmpty.Visibility = Visibility.Visible;
+        }
+
+        private void CalculateCredit_Click(object sender, RoutedEventArgs e)
+        {
+            string SanitizeNumericInput(string s)
+            {
+                if (string.IsNullOrWhiteSpace(s)) return string.Empty;
+                s = s.Replace("\u00A0", " "); // non-breaking space
+                s = s.Replace("грн", "", StringComparison.OrdinalIgnoreCase);
+                s = s.Replace(" ", ""); // remove spaces
+                s = s.Replace(",", "."); // unify decimal separator
+                return s.Trim();
+            }
+
+            if (!double.TryParse(SanitizeNumericInput(txtCreditAmount.Text),
+                System.Globalization.NumberStyles.Any,
+                System.Globalization.CultureInfo.InvariantCulture, out double amount) || amount <= 0)
+            {
+                ShowError("Введіть коректну суму кредиту (число більше 0).");
+                return;
+            }
+
+            if (!double.TryParse(SanitizeNumericInput(txtCreditRate.Text),
+                System.Globalization.NumberStyles.Any,
+                System.Globalization.CultureInfo.InvariantCulture, out double rate) || rate <= 0 || rate > 200)
+            {
+                ShowError("Введіть коректну відсоткову ставку (від 0.1 до 200).");
+                return;
+            }
+
+            if (!int.TryParse(txtCreditTerm.Text, out int term) || term <= 0 || term > 360)
+            {
+                ShowError("Введіть коректний термін кредиту (від 1 до 360 місяців).");
+                return;
+            }
+
+            bool isAnnuity = cbCreditType.SelectedIndex == 0;
+            double monthlyRate = rate / 100.0 / 12.0;
+
+            var schedule = new List<CreditScheduleRow>();
+            double balance = amount;
+
+            if (isAnnuity)
+            {
+                double payment = amount * monthlyRate * Math.Pow(1 + monthlyRate, term)
+                                 / (Math.Pow(1 + monthlyRate, term) - 1);
+
+                for (int i = 1; i <= term; i++)
+                {
+                    double interest = balance * monthlyRate;
+                    double principal = payment - interest;
+                    balance -= principal;
+                    if (balance < 0.005) balance = 0;
+
+                    schedule.Add(new CreditScheduleRow
+                    {
+                        Month = i,
+                        Payment = FormatMoney(payment),
+                        Principal = FormatMoney(principal),
+                        Interest = FormatMoney(interest),
+                        Balance = FormatMoney(balance)
+                    });
+                }
+            }
+            else
+            {
+                double principalPart = amount / term;
+
+                for (int i = 1; i <= term; i++)
+                {
+                    double interest = balance * monthlyRate;
+                    double payment = principalPart + interest;
+                    balance -= principalPart;
+                    if (balance < 0.005) balance = 0;
+
+                    schedule.Add(new CreditScheduleRow
+                    {
+                        Month = i,
+                        Payment = FormatMoney(payment),
+                        Principal = FormatMoney(principalPart),
+                        Interest = FormatMoney(interest),
+                        Balance = FormatMoney(balance)
+                    });
+                }
+            }
+
+            double totalPayment = 0;
+            foreach (var row in schedule)
+                totalPayment += ParseMoney(row.Payment);
+
+            double overpay = totalPayment - amount;
+
+            _lastCreditResult = new CreditResult
+            {
+                Amount = amount,
+                Rate = rate,
+                Term = term,
+                PaymentType = isAnnuity ? "Ануїтетний" : "Диференційований",
+                TotalPayment = totalPayment,
+                Overpay = overpay,
+                Schedule = schedule
+            };
+
+            txtResCreditAmount.Text = FormatMoney(amount);
+            txtResOverpay.Text = FormatMoney(overpay);
+            txtResTotalPay.Text = FormatMoney(totalPayment);
+            txtResFirstPayment.Text = schedule.Count > 0 ? schedule[0].Payment : "-";
+            txtResLastPayment.Text = schedule.Count > 0 ? schedule[^1].Payment : "-";
+
+            lvCreditSchedule.ItemsSource = schedule;
+
+            pnlEmpty.Visibility = Visibility.Collapsed;
+            pnlDepositResults.Visibility = Visibility.Collapsed;
+            pnlCreditResults.Visibility = Visibility.Visible;
+        }
+
+        private void CalculateDeposit_Click(object sender, RoutedEventArgs e)
+        {
+            string SanitizeNumericInput(string s)
+            {
+                if (string.IsNullOrWhiteSpace(s)) return string.Empty;
+                s = s.Replace("\u00A0", " "); // non-breaking space
+                s = s.Replace("грн", "", StringComparison.OrdinalIgnoreCase);
+                s = s.Replace(" ", ""); // remove spaces
+                s = s.Replace(",", "."); // unify decimal separator
+                return s.Trim();
+            }
+
+            if (!double.TryParse(SanitizeNumericInput(txtDepositAmount.Text),
+                System.Globalization.NumberStyles.Any,
+                System.Globalization.CultureInfo.InvariantCulture, out double amount) || amount <= 0)
+            {
+                ShowError("Введіть коректну суму депозиту (число більше 0).");
+                return;
+            }
+
+            if (!double.TryParse(SanitizeNumericInput(txtDepositRate.Text),
+                System.Globalization.NumberStyles.Any,
+                System.Globalization.CultureInfo.InvariantCulture, out double rate) || rate <= 0 || rate > 200)
+            {
+                ShowError("Введіть коректну відсоткову ставку (від 0.1 до 200).");
+                return;
+            }
+
+            if (!int.TryParse(txtDepositTerm.Text, out int term) || term <= 0 || term > 240)
+            {
+                ShowError("Введіть коректний термін депозиту (від 1 до 240 місяців).");
+                return;
+            }
+
+            int[] periodMonthsMap = { 1, 3, 12, term };
+            int periodMonths = periodMonthsMap[cbDepositCompound.SelectedIndex];
+            string[] compoundNames = { "Щомісяця", "Щоквартально", "Щорічно", "В кінці терміну" };
+            string compoundName = compoundNames[cbDepositCompound.SelectedIndex];
+
+            bool capitalize = cbCapitalization.SelectedIndex == 0;
+
+            var schedule = new List<DepositScheduleRow>();
+            double balance = amount;
+            double totalInterest = 0;
+            int period = 1;
+
+            for (int m = periodMonths; m <= term; m += periodMonths)
+            {
+                int actualMonths = Math.Min(periodMonths, term - (m - periodMonths));
+                double interest = balance * (rate / 100.0 / 12.0) * actualMonths;
+                totalInterest += interest;
+
+                double balStart = balance;
+                string payoutStr;
+
+                if (capitalize)
+                {
+                    balance += interest;
+                    payoutStr = "реінвестовано";
+                }
+                else
+                {
+                    payoutStr = FormatMoney(interest);
+                }
+
+                schedule.Add(new DepositScheduleRow
+                {
+                    Period = period++,
+                    BalanceStart = FormatMoney(balStart),
+                    Interest = FormatMoney(interest),
+                    Payout = payoutStr,
+                    BalanceEnd = FormatMoney(capitalize ? balance : amount)
+                });
+            }
+
+            double finalAmount = capitalize ? balance : amount + totalInterest;
+            double effectiveRate = (Math.Pow(finalAmount / amount, 12.0 / term) - 1) * 100;
+            double monthlyIncome = totalInterest / term;
+
+            _lastDepositResult = new DepositResult
+            {
+                Amount = amount,
+                Rate = rate,
+                Term = term,
+                CompoundType = compoundName,
+                Capitalize = capitalize,
+                TotalInterest = totalInterest,
+                FinalAmount = finalAmount,
+                EffectiveRate = effectiveRate,
+                MonthlyIncome = monthlyIncome,
+                Schedule = schedule
+            };
+
+            txtResDepositAmount.Text = FormatMoney(amount);
+            txtResDepositInterest.Text = FormatMoney(totalInterest);
+            txtResDepositTotal.Text = FormatMoney(finalAmount);
+            txtResEffRate.Text = $"{effectiveRate:F2}%";
+            txtResMonthlyIncome.Text = FormatMoney(monthlyIncome);
+
+            lvDepositSchedule.ItemsSource = schedule;
+
+            pnlEmpty.Visibility = Visibility.Collapsed;
+            pnlCreditResults.Visibility = Visibility.Collapsed;
+            pnlDepositResults.Visibility = Visibility.Visible;
+        }
+
+        private void SaveCredit_Click(object sender, RoutedEventArgs e)
+        {
+            if (_lastCreditResult == null)
+            {
+                ShowError("Спочатку виконайте розрахунок кредиту.");
+                return;
+            }
+
+            var dlg = new SaveFileDialog
+            {
+                Title = "Зберегти результати кредиту",
+                Filter = "Текстовий файл (*.txt)|*.txt|Усі файли (*.*)|*.*",
+                FileName = "credit_result.txt"
+            };
+
+            if (dlg.ShowDialog() == true)
+            {
+                var sb = new StringBuilder();
+                var d = _lastCreditResult;
+                string now = DateTime.Now.ToString("dd.MM.yyyy HH:mm:ss");
+
+                sb.AppendLine("╔══════════════════════════════════════════════════════════╗");
+                sb.AppendLine("║        РЕЗУЛЬТАТИ РОЗРАХУНКУ КРЕДИТУ                    ║");
+                sb.AppendLine("╚══════════════════════════════════════════════════════════╝");
+                sb.AppendLine($"Дата розрахунку:        {now}");
+                sb.AppendLine(new string('─', 62));
+                sb.AppendLine($"Сума кредиту:           {FormatMoney(d.Amount)}");
+                sb.AppendLine($"Відсоткова ставка:      {d.Rate}% річних");
+                sb.AppendLine($"Термін:                 {d.Term} місяців");
+                sb.AppendLine($"Тип платежу:            {d.PaymentType}");
+                sb.AppendLine(new string('─', 62));
+                sb.AppendLine($"Загальна сума виплат:   {FormatMoney(d.TotalPayment)}");
+                sb.AppendLine($"Переплата за кредит:    {FormatMoney(d.Overpay)}");
+                sb.AppendLine(new string('═', 62));
+                sb.AppendLine();
+                sb.AppendLine("ГРАФІК ПЛАТЕЖІВ:");
+                sb.AppendLine(new string('─', 72));
+                sb.AppendLine($"{"№",-5} {"Платіж",-14} {"Осн. борг",-14} {"Відсотки",-14} {"Залишок",-14}");
+                sb.AppendLine(new string('─', 72));
+
+                foreach (var row in d.Schedule)
+                    sb.AppendLine($"{row.Month,-5} {row.Payment,-14} {row.Principal,-14} {row.Interest,-14} {row.Balance,-14}");
+
+                sb.AppendLine(new string('─', 72));
+
+                File.WriteAllText(dlg.FileName, sb.ToString(), Encoding.UTF8);
+                WpfMessageBox.Show($"Файл успішно збережено:\n{dlg.FileName}",
+                    "Збережено", MessageBoxButton.OK, MessageBoxImage.Information);
+            }
+        }
+
+        private void SaveDeposit_Click(object sender, RoutedEventArgs e)
+        {
+            if (_lastDepositResult == null)
+            {
+                ShowError("Спочатку виконайте розрахунок депозиту.");
+                return;
+            }
+
+            var dlg = new SaveFileDialog
+            {
+                Title = "Зберегти результати депозиту",
+                Filter = "Текстовий файл (*.txt)|*.txt|Усі файли (*.*)|*.*",
+                FileName = "deposit_result.txt"
+            };
+
+            if (dlg.ShowDialog() == true)
+            {
+                var sb = new StringBuilder();
+                var d = _lastDepositResult;
+                string now = DateTime.Now.ToString("dd.MM.yyyy HH:mm:ss");
+
+                sb.AppendLine("╔══════════════════════════════════════════════════════════╗");
+                sb.AppendLine("║        РЕЗУЛЬТАТИ РОЗРАХУНКУ ДЕПОЗИТУ                   ║");
+                sb.AppendLine("╚══════════════════════════════════════════════════════════╝");
+                sb.AppendLine($"Дата розрахунку:        {now}");
+                sb.AppendLine(new string('─', 62));
+                sb.AppendLine($"Сума депозиту:          {FormatMoney(d.Amount)}");
+                sb.AppendLine($"Відсоткова ставка:      {d.Rate}% річних");
+                sb.AppendLine($"Термін:                 {d.Term} місяців");
+                sb.AppendLine($"Нарахування:            {d.CompoundType}");
+                sb.AppendLine($"Капіталізація:          {(d.Capitalize ? "Так" : "Ні")}");
+                sb.AppendLine(new string('─', 62));
+                sb.AppendLine($"Нараховано відсотків:   {FormatMoney(d.TotalInterest)}");
+                sb.AppendLine($"Сума до отримання:      {FormatMoney(d.FinalAmount)}");
+                sb.AppendLine($"Ефективна ставка:       {d.EffectiveRate:F2}%");
+                sb.AppendLine($"Середньомісячний дохід: {FormatMoney(d.MonthlyIncome)}");
+                sb.AppendLine(new string('═', 62));
+                sb.AppendLine();
+                sb.AppendLine("ГРАФІК НАРАХУВАНЬ:");
+                sb.AppendLine(new string('─', 78));
+                sb.AppendLine($"{"№",-5} {"Баланс (поч.)",-15} {"Відсотки",-14} {"Виплата",-16} {"Баланс (кін.)",-15}");
+                sb.AppendLine(new string('─', 78));
+
+                foreach (var row in d.Schedule)
+                    sb.AppendLine($"{row.Period,-5} {row.BalanceStart,-15} {row.Interest,-14} {row.Payout,-16} {row.BalanceEnd,-15}");
+
+                sb.AppendLine(new string('─', 78));
+
+                File.WriteAllText(dlg.FileName, sb.ToString(), Encoding.UTF8);
+                WpfMessageBox.Show($"Файл успішно збережено:\n{dlg.FileName}",
+                    "Збережено", MessageBoxButton.OK, MessageBoxImage.Information);
+            }
+        }
+
+        private static string FormatMoney(double value)
+        {
+            return $"{value:N2} грн";
+        }
+
+        private static double ParseMoney(string s)
+        {
+            s = s.Replace(" грн", "").Replace(" ", "").Replace("\u00a0", "");
+            return double.TryParse(s, System.Globalization.NumberStyles.Any,
+                System.Globalization.CultureInfo.InvariantCulture, out double v) ? v : 0;
+        }
+
+        private static void ShowError(string message)
+        {
+            WpfMessageBox.Show(message, "Помилка введення", MessageBoxButton.OK, MessageBoxImage.Warning);
+        }
+    }
+}

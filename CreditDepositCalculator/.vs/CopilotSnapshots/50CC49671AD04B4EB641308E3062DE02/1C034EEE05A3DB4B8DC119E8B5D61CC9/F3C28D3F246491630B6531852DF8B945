@@ -1,0 +1,22 @@
+﻿using System;
+using System.Windows.Forms;
+
+namespace CreditDepositCalculator
+{
+    internal static class Program
+    {
+        [STAThread]
+        static void Main()
+        {
+            ApplicationConfiguration.Initialize();
+
+            if (System.Windows.Application.Current == null)
+            {
+                var app = new App();
+                app.InitializeComponent();
+            }
+
+            Application.Run(new MainForm());
+        }
+    }
+}
